@@ -54,3 +54,35 @@ test("public lookup, write scope, MCP, and rate limit", async (t) => {
   assert.equal((await request("/records/rec1", "PATCH", { fields: { Alias: "Over quota" } })).status, 429);
   assert.equal(writes, 2);
 });
+
+test("write URL columns using Feishu hyperlink field values", async (t) => {
+  const env = {
+    TABLE_KIND: "base", TABLE_TOKEN: "testBase", TABLE_ID: "testTable",
+    TABLE_COLUMNS: JSON.stringify({ titles: ["标题"], sources: ["帖子链接"], target: "溯源链接" }),
+    PUBLIC_WRITE: "true", WRITE_COLUMNS: '["帖子链接"]', URL_COLUMNS: '["帖子链接"]',
+    WRITE_LIMITER: { async limit() { return { success: true }; } },
+    FEISHU_APP_ID: "test-app", FEISHU_APP_SECRET: "test-secret",
+  };
+  let submittedFields;
+  t.mock.method(globalThis, "fetch", async (input, options) => {
+    const address = new URL(input);
+    if (address.pathname.includes("tenant_access_token")) {
+      return Response.json({ code: 0, tenant_access_token: "test-token" });
+    }
+    assert.equal(address.pathname, "/open-apis/bitable/v1/apps/testBase/tables/testTable/records");
+    assert.equal(options.method, "POST");
+    submittedFields = JSON.parse(options.body).fields;
+    return Response.json({ code: 0, data: { record: { record_id: "rec_url" } } });
+  });
+
+  const response = await worker.fetch(new Request("https://example.com/records", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fields: { 帖子链接: "https://example.com/post" } }),
+  }), env);
+
+  assert.equal(response.status, 201);
+  assert.deepEqual(submittedFields, {
+    帖子链接: { text: "https://example.com/post", link: "https://example.com/post" },
+  });
+});
+
