@@ -49,7 +49,8 @@ npx.cmd wrangler login
 | SHEET_RANGE | Sheets 模式填写，例如 sheetId!A1:D500，第一行必须是列名 |
 | TABLE_COLUMNS | 一个 JSON 字符串，以 titles 数组列出标题列，以 sources 数组列出原帖子链接列，以 target 指定目标链接列 |
 | PUBLIC_WRITE | Base 需要免登录写入时设为字符串 true |
-| WRITE_COLUMNS | 一个 JSON 数组字符串，只填准许改动的文本列 |
+| WRITE_COLUMNS | 一个 JSON 数组字符串，只填准许改动的文本列和 URL 列 |
+| URL_COLUMNS | 一个 JSON 数组字符串，列出 WRITE_COLUMNS 中类型为 URL 的列；接口收字符串，并按飞书要求转为 `{text, link}` |
 | WRITE_LIMITER | 模板已声明 Worker 写入限流。未绑定时写功能不会启用 |
 
 通过 Cloudflare 控制台将 `FEISHU_APP_ID` 和 `FEISHU_APP_SECRET` 设成 Worker Secrets，或用 Wrangler 交互设置。首次连接 Worker 时依终端流程创建同名 Worker。私有配置文件已列入 .gitignore。
@@ -94,3 +95,4 @@ node --test worker.test.mjs
 2. 只换业务字段可改 `TABLE_COLUMNS` 与 `WRITE_COLUMNS`。要改变搜索排序、返回内容或写校验，改 `worker.mjs` 中的 `find`、`read` 和 `writeRecord`。同时更新 MCP 工具描述、字段配置示例和本地测试。
 3. 保持飞书 app token 和 table ID 在服务端固定，工具参数只接收业务查询或待写字段。通过 `node --test worker.test.mjs` 后部署到自己的 Worker。先用自己的测试表验收。
 4. 给用户发部署地址和一句用法。若打包进 ChatGPT 应用目录，按平台的发布流程提交自己的应用。给 AI 客户端的地址通常为 `https://你的域名/mcp`，给 HTTP 集成方提供 `/lookup` 和启用时的 `/records` 接口。
+
