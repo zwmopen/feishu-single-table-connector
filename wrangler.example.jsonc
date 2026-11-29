@@ -1,0 +1,16 @@
+{
+  "name": "feishu-single-table-connector",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-27",
+  "vars": {
+    "TABLE_KIND": "base",
+    "TABLE_TOKEN": "REPLACE_WITH_BASE_TOKEN",
+    "TABLE_ID": "REPLACE_WITH_TABLE_ID",
+    "TABLE_COLUMNS": "{\"titles\":[\"Title\",\"Alias\"],\"sources\":[\"Post URL\"],\"target\":\"Source URL\"}",
+    "PUBLIC_WRITE": "false",
+    "WRITE_COLUMNS": "[\"Title\",\"Alias\",\"Post URL\",\"Source URL\"]"
+  },
+  "ratelimits": [
+    { "name": "WRITE_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
+  ]
+}
