@@ -210,6 +210,10 @@ async function writeRecord(request, env, recordId) {
   }
   const allowed = JSON.parse(env.WRITE_COLUMNS);
   if (!Array.isArray(allowed) || allowed.length === 0) return json({ error: "Editing is not enabled" }, 403);
+  const urlColumns = JSON.parse(env.URL_COLUMNS ?? "[]");
+  if (!Array.isArray(urlColumns) || urlColumns.some(name => !allowed.includes(name))) {
+    return json({ error: "Invalid URL column configuration" }, 500);
+  }
   const declaredSize = Number(request.headers.get("Content-Length"));
   if (declaredSize > 16_384) return json({ error: "Request too large" }, 413);
   const reader = request.body?.getReader();
@@ -236,18 +240,24 @@ async function writeRecord(request, env, recordId) {
   }
   const entries = Object.entries(fields);
   if (!entries.length || !entries.every(([name, value]) =>
-    allowed.includes(name) && typeof value === "string" && value.length <= 2048)) {
+    allowed.includes(name) && typeof value === "string" && value.length <= 2048 &&
+    (!urlColumns.includes(name) || url(value) !== null))) {
     return json({ error: "Invalid or non-editable field" }, 400);
   }
+  const normalizedFields = Object.fromEntries(entries.map(([name, value]) => [
+    name,
+    urlColumns.includes(name) ? { text: value.trim(), link: url(value) } : value,
+  ]));
   const encode = encodeURIComponent;
   const base = "bitable/v1/apps/" + encode(env.TABLE_TOKEN) + "/tables/" + encode(env.TABLE_ID) + "/records";
   const headers = await tenantHeaders(env);
   const result = await feishu(recordId ? base + "/" + encode(recordId) : base, {
     method: recordId ? "PUT" : "POST",
     headers: { ...headers, "Content-Type": "application/json" },
-    body: JSON.stringify({ fields }),
+    body: JSON.stringify({ fields: normalizedFields }),
   });
   const id = result.data?.record?.record_id;
   if (!id) throw Error("Feishu did not acknowledge the record");
   return json({ record_id: id }, recordId ? 200 : 201);
 }
+
